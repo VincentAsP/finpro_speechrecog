@@ -1,74 +1,78 @@
-import { useEffect, useState } from "react";
-import { discardRecord, startRecord, stopRecord } from "./api";
-import "./App.css";
+import { useState } from "react";
+import { EditorView } from "./views/EditorView";
+import { LibraryView } from "./views/LibraryView";
+import { LiveView } from "./views/LiveView";
+import { OverlayView } from "./views/OverlayView";
+import { SettingsView } from "./views/SettingsView";
+
+type Tab = "live" | "library" | "settings";
 
 function App() {
-  const [text, setText] = useState<string>("");
+  if (window.location.hash === "#/overlay") {
+    return <OverlayView />;
+  }
 
-  useEffect(() => {
-    let ws: WebSocket | null = null;
-    let reconnectTimer: number | null = null;
-    let unmounted = false;
-
-    const connect = () => {
-      if (unmounted) return;
-      ws = new WebSocket("ws://127.0.0.1:8000/ws/transcribe");
-
-      ws.onopen = () => {
-        console.log("[WS] Connected");
-      };
-
-      ws.onmessage = (event) => {
-        setText(String(event.data));
-        console.log("[WS] Message:", event.data);
-      };
-
-      ws.onerror = (err) => {
-        console.error("[WS] Error:", err);
-      };
-
-      ws.onclose = (event) => {
-        console.log("[WS] Closed:", event.code, event.reason);
-        if (!unmounted) {
-          reconnectTimer = window.setTimeout(connect, 2000);
-        }
-      };
-    };
-
-    connect();
-
-    return () => {
-      unmounted = true;
-      if (reconnectTimer !== null) {
-        clearTimeout(reconnectTimer);
-      }
-      ws?.close();
-    };
-  }, []);
+  const [tab, setTab] = useState<Tab>("live");
+  const [selectedRecording, setSelectedRecording] = useState<{
+    id: string;
+    seekSec?: number;
+  } | null>(null);
 
   return (
-    <main className="container">
-      <button onClick={startRecord}>Start</button>
-      <button onClick={stopRecord}>Stop</button>
-      <button
-        onClick={async () => {
-          await discardRecord();
-          setText("");
-        }}
+    <main>
+      <nav>
+        <button
+          onClick={() => {
+            setSelectedRecording(null);
+            setTab("live");
+          }}
         >
-        Clear audio and text
-      </button>
-      <div>{text}</div>
+          Live
+        </button>
+        <button
+          onClick={() => {
+            setSelectedRecording(null);
+            setTab("library");
+          }}
+        >
+          Library
+        </button>
+        <button
+          onClick={() => {
+            setSelectedRecording(null);
+            setTab("settings");
+          }}
+        >
+          Settings
+        </button>
+      </nav>
+
+      <hr />
+
+      {selectedRecording ? (
+        <EditorView
+          recordingId={selectedRecording.id}
+          initialSeekSec={selectedRecording.seekSec}
+          onBack={() => setSelectedRecording(null)}
+        />
+      ) : tab === "live" ? (
+        <LiveView
+          onSaved={(id) => {
+            setTab("library");
+            setSelectedRecording({ id });
+          }}
+        />
+      ) : tab === "library" ? (
+        <LibraryView
+          onOpenRecording={(id, seekSec) =>
+            setSelectedRecording({ id, seekSec })
+          }
+        />
+      ) : (
+        <SettingsView />
+      )}
     </main>
   );
 }
 
 export default App;
-
-// const [greetMsg, setGreetMsg] = useState("");
-// const [name, setName] = useState("");
-
-// async function greet() {
-//   // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-//   setGreetMsg(await invoke("greet", { name }));
-// }

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from typing import Any
 
 from fastapi import WebSocket
 
@@ -7,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 
 class ConnectionManager:
-    """Manages active WebSocket clients and thread-safe text broadcasting."""
+    """Manages active WebSocket clients and thread-safe JSON event broadcasting."""
 
     def __init__(self) -> None:
         self.active_connections: list[WebSocket] = []
@@ -31,27 +32,33 @@ class ConnectionManager:
                 len(self.active_connections),
             )
 
-    async def send_personal_message(
-        self, message: str, websocket: WebSocket
-    ) -> None:
-        await websocket.send_text(message)
+    async def send_json(self, payload: dict[str, Any], websocket: WebSocket) -> None:
+        await websocket.send_json(payload)
 
-    async def broadcast(self, message: str) -> None:
+    async def broadcast_json(self, payload: dict[str, Any]) -> None:
         if not self.active_connections:
-            logger.debug("Broadcast skipped: no active WebSocket clients")
             return
 
         for connection in list(self.active_connections):
             try:
-                await connection.send_text(message)
+                await connection.send_json(payload)
             except Exception as exc:
                 logger.warning("WebSocket send error: %s", exc)
                 self.disconnect(connection)
 
-    def broadcast_threadsafe(self, message: str) -> None:
-        """Schedule a broadcast from a background thread."""
-        logger.info("[TRANSCRIPT] %s", message)
-        if self._event_loop is None:
-            logger.warning("Broadcast skipped: event loop is not initialized")
+    def broadcast_threadsafe(self, payload: dict[str, Any]) -> None:
+        """Schedule a JSON broadcast from a background thread."""
+        event_type = payload.get("type")
+        if event_type == "transcript_update":
+            segments = payload.get("segments", [])
+            interim = payload.get("interim", "")
+            last_seg = segments[-1]["text"] if segments else ""
+            logger.info("[TRANSCRIPT] last=%r | interim=%r", last_seg, interim)
+        elif event_type == "session_state":
+            logger.info("[SESSION] status=%s", payload.get("status"))
+
+        if self._event_loop is None or self._event_loop.is_closed():
             return
-        asyncio.run_coroutine_threadsafe(self.broadcast(message), self._event_loop)
+        asyncio.run_coroutine_threadsafe(
+            self.broadcast_json(payload), self._event_loop
+        )

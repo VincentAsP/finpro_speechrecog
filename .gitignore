@@ -44,6 +44,9 @@ Python/Whisper/Model/*.bin
 Python/Whisper/Model/*/
 !Python/Whisper/Model/.gitkeep
 
+# Local recordings & SQLite database
+Python/Whisper/Data/
+
 # Jupyter Notebook
 .ipynb_checkpoints
 *.ipynb

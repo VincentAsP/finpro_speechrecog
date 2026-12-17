@@ -1,24 +1,55 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-#[tauri::command]
-async fn greet() -> () {
-    _ = test_python_server().await.map_err(|e| format!("{}", e));
-}
+mod hotkeys;
+mod overlay;
+mod sidecar;
 
-async fn test_python_server() -> Result<(), reqwest::Error> {
-    let body = reqwest::get("http://127.0.0.1:8000/")
-    .await?
-    .text()
-    .await?;
-
-    println!("{}", body);
-    Ok(())
-}
+use hotkeys::{get_hotkeys, handle_shortcut_event, register_hotkeys, update_hotkeys, HotkeyConfig, HotkeyManager};
+use overlay::{
+    get_overlay_state, set_overlay_click_through, set_overlay_visible, snap_overlay,
+    toggle_overlay, OverlayManager,
+};
+use sidecar::{start_python_server_if_needed, stop_python_server, SidecarState};
+use tauri::{Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        .manage(OverlayManager::default())
+        .manage(HotkeyManager::default())
+        .manage(SidecarState::default())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
-        .run(tauri::generate_context!())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| {
+                    handle_shortcut_event(app, shortcut, event.state());
+                })
+                .build(),
+        )
+        .setup(|app| {
+            let handle = app.handle();
+            let sidecar_state = handle.state::<SidecarState>();
+            start_python_server_if_needed(&sidecar_state);
+
+            if let Err(err) = register_hotkeys(handle, &HotkeyConfig::default()) {
+                eprintln!("[hotkeys] Initial registration warning: {}", err);
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_overlay_state,
+            toggle_overlay,
+            set_overlay_visible,
+            set_overlay_click_through,
+            snap_overlay,
+            get_hotkeys,
+            update_hotkeys,
+        ])
+        .build(tauri::generate_context!())
         .expect("error while running tauri application");
+
+    app.run(|app_handle, event| {
+        if let RunEvent::Exit = event {
+            let sidecar_state = app_handle.state::<SidecarState>();
+            stop_python_server(&sidecar_state);
+        }
+    });
 }

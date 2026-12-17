@@ -1,0 +1,21 @@
+1. Live Transcription & Overlay UX
+- System / loopback audio capture: Capture both mic and system audio (e.g., Zoom/Meet/YouTube/lectures).
+- Click-through & customizable overlay: toggle click-through mode (so overlay doesn't block clicks behind it), adjust font size, opacity, max visible lines, and drag/snap position.
+- Global hotkeys: Start/pause recording and toggle overlay visibility from any app.
+- Interim vs. finalized text styling: Show in-progress (unstable) words dimmed/italicized and darken them once the ASR finalizes the segment.
+- Language selector & auto-detect: Especially useful if users switch languages or code-switch.
+- Audio input picker + live mic level meter.
+
+2. Save recording / transcription / both to local storage
+
+3. Transcription Editing, Playback & Review
+- Word/segment timestamps + click-to-seek: Clicking any sentence in a saved transcript jumps the audio player to that exact moment
+- Manual transcript editing: letting users fix typos before exporting.
+
+4. Export & Sharing
+- Copy to clipboard
+
+5. Organization & Search
+- Full-text search inside transcripts, with highlighted snippet previews and jumping straight to the matched line.
+- Tags / favorites + filters: Filter by date range, folder, duration, or whether audio is attached (since users can save transcript-only).
+Storage management: Show audio file sizes per recording and allow "delete audio, keep transcript".
