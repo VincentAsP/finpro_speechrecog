@@ -36,16 +36,12 @@ venv.bak/
 .python-version
 
 # PyTorch/HuggingFace model cache (large files)
-Python/Whisper/Model/models--*/
-Python/Whisper/Model/blobs/
-Python/Whisper/Model/snapshots/
-Python/Whisper/Model/.locks/
-Python/Whisper/Model/*.bin
-Python/Whisper/Model/*/
-!Python/Whisper/Model/.gitkeep
+backend/models/*
+!backend/models/.gitkeep
 
 # Local recordings & SQLite database
-Python/Whisper/Data/
+backend/data/*
+!backend/data/.gitkeep
 
 # Jupyter Notebook
 .ipynb_checkpoints

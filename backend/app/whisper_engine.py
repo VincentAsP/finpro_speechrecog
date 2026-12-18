@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from faster_whisper import WhisperModel
 
-from Python.Whisper.Transcription.config import WhisperConfig
+from .config import WhisperConfig
 
 logger = logging.getLogger(__name__)
 

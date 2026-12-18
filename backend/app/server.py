@@ -9,15 +9,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from Python.Whisper.Transcription.audio_capture import list_audio_devices
-from Python.Whisper.Transcription.config import CaptureMode
-from Python.Whisper.Transcription.storage import RecordingStorage
-from Python.Whisper.Transcription.transcriber import Transcriber
-from Python.Whisper.Transcription.whisper_engine import (
-    SUPPORTED_LANGUAGES,
-    WhisperEngine,
-)
-from Python.Whisper.Transcription.ws_manager import ConnectionManager
+from .audio_capture import list_audio_devices
+from .config import CaptureMode
+from .storage import RecordingStorage
+from .transcriber import Transcriber
+from .whisper_engine import SUPPORTED_LANGUAGES, WhisperEngine
+from .ws_manager import ConnectionManager
 
 logging.basicConfig(
     level=logging.INFO,

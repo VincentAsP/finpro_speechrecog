@@ -17,7 +17,7 @@ STEP_SECONDS = 0.1 # ask whisper to transcribe audio again per step seconds
 MAX_SECONDS = 10 # max seconds of audio put in
 
 SAMPLE_FILE = Path(__file__).with_name("sampleAudio.wav")
-MODEL_DIR = Path(__file__).parent.parent.parent / "Model"
+MODEL_DIR = Path(__file__).parent.parent / "models"
 
 model = WhisperModel(
     "small",

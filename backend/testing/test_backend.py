@@ -5,10 +5,10 @@ from pathlib import Path
 import numpy as np
 from fastapi.testclient import TestClient
 
-from Python.Whisper.Transcription.config import AudioConfig, StorageConfig
-from Python.Whisper.Transcription.server import create_app
-from Python.Whisper.Transcription.storage import RecordingStorage
-from Python.Whisper.Transcription.transcriber import Transcriber
+from backend.app.config import AudioConfig, StorageConfig
+from backend.app.server import create_app
+from backend.app.storage import RecordingStorage
+from backend.app.transcriber import Transcriber
 
 
 class FakeWhisperEngine:

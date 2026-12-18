@@ -52,7 +52,7 @@ pub fn start_python_server_if_needed(state: &SidecarState) {
         cmd.args([
             "-m",
             "uvicorn",
-            "Python.Whisper.Transcription.server:app",
+            "backend.app.server:app",
             "--host",
             "127.0.0.1",
             "--port",

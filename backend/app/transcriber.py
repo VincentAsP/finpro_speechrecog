@@ -8,9 +8,9 @@ from typing import Any, Literal
 
 import numpy as np
 
-from Python.Whisper.Transcription.audio_capture import AudioCaptureStream
-from Python.Whisper.Transcription.config import AudioConfig, CaptureMode
-from Python.Whisper.Transcription.whisper_engine import WhisperEngine
+from .audio_capture import AudioCaptureStream
+from .config import AudioConfig, CaptureMode
+from .whisper_engine import WhisperEngine
 
 logger = logging.getLogger(__name__)
 

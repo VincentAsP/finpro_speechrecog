@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from Python.Whisper.Transcription.config import AudioConfig
+from .config import AudioConfig
 
 logger = logging.getLogger(__name__)
 

@@ -1,107 +1,62 @@
-# TeacherLiveCaption - Classroom Live Subtitle & Speech Recognition
+# TeacherLiveCaption — Classroom Live Subtitle & Speech Recognition
 
-Sistem aplikasi desktop berbasis **Tauri** (Rust + React & TypeScript) yang terintegrasi dengan pipeline speech recognition **Whisper (Python)** untuk menyediakan live subtitle real-time di ruang kelas beserta pembuatan ringkasan dan catatan kuliah otomatis (Lecture Notes).
+Local desktop application built with **Tauri v2 (Rust + React + TypeScript)** and a local **Python (FastAPI + Faster-Whisper + SQLite FTS5)** backend for real-time classroom subtitles, audio recording, transcript editing, playback, and full-text search.
 
----
-
-## 📁 Struktur Direktori (Directory Tree)
+## Project Structure
 
 ```text
-TeacherLiveCaption/
-├── Tauri/
-│   ├── Frontend/
-│   │   ├── React/
-│   │   ├── TypeScript/
-│   │   ├── Control Panel/
-│   │   ├── Subtitle Overlay/
-│   │   └── Settings/
-│   │       └── Speech Provider/
-│   │           ├── Whisper Local/
-│   │           └── API/
-│   └── Rust Backend/
-│       ├── App Lifecycle/
-│       ├── Window Management/
-│       ├── Microphone - Audio Capture/
-│       ├── Recording/
-│       ├── Whisper Communication/
-│       ├── API Communication/
-│       └── Frontend Communication/
-├── Python/
-│   └── Whisper/
-│       ├── Model/
-│       └── Transcription/
-├── API/
-│   ├── API Client/
-│   ├── API Key Management/
-│   └── WebSocket - Streaming/
-├── Data Pipeline/
-│   ├── Audio Processing/
-│   ├── Audio Buffering/
-│   ├── Transcription/
-│   └── Text Processing/
-├── Lecture Notes/
-│   ├── Note Generation/
-│   ├── Summarization/
-│   └── Export/
-├── Docker Compose/
-│   └── Development Environment/
-├── Dockerfile
-├── docker-compose.yml
-├── requirements.txt
+speech-recognition-classroom-live-subtitle/
+├── backend/                     # Local Python ASR & storage server
+│   ├── app/
+│   │   ├── config.py            # Audio, Whisper, and storage dataclasses
+│   │   ├── audio_capture.py     # Mic, Windows WASAPI loopback, and mixed capture + level meter
+│   │   ├── whisper_engine.py    # Faster-Whisper loader & live language switching
+│   │   ├── transcriber.py       # Streaming buffer, timestamps, pause/resume, draft state
+│   │   ├── storage.py           # SQLite + FTS5 full-text search, folders, tags, WAV storage
+│   │   ├── ws_manager.py        # Thread-safe WebSocket JSON event hub
+│   │   └── server.py            # FastAPI REST + WebSocket entrypoint
+│   ├── testing/                 # Automated backend tests & prototype scripts
+│   ├── models/                  # Cached Faster-Whisper weights (gitignored)
+│   ├── data/                    # SQLite DB & saved .wav recordings (gitignored)
+│   └── requirements.txt
+├── Desktop/                     # Tauri v2 + React + TypeScript desktop app
+│   ├── src/                     # Views (Live, Library, Editor, Settings, Overlay) & API/WS clients
+│   └── src-tauri/               # Rust core (overlay window, click-through, global hotkeys, sidecar)
+├── .gitignore
 └── README.md
 ```
 
----
+## Prerequisites
 
-## 🧩 Modul & Arsitektur Sistem
+- **Python 3.10+** (Conda or venv)
+- **Node.js 18+** & **Rust / Cargo** (for Tauri v2)
 
-### 1. Tauri Desktop App
-- **Frontend (React + TypeScript)**:
-  - **Control Panel**: Antarmuka kontrol guru/dosen untuk start/stop transkripsi, memilih mikrofon, dan konfigurasi tampilan.
-  - **Subtitle Overlay**: Window transparan/overlay frameless yang menampilkan teks subtitle berjalan di atas aplikasi presentasi/slide kelas.
-  - **Settings & Speech Provider**: Opsi peralihan antara model Whisper Lokal (offline) atau Cloud API.
-- **Rust Backend**:
-  - **Microphone & Audio Capture**: Menangkap stream audio langsung dari mic guru dengan latency rendah.
-  - **Window Management**: Mengatur status overlay (always on top, click-through, multi-monitor).
-  - **Whisper & API Communication**: Menghubungkan audio buffer ke service Python Whisper atau Cloud API via IPC / WebSocket.
+## Running Locally
 
-### 2. Python Whisper
-- **Model**: Manajemen loading model Whisper (`tiny`, `base`, `small`, `medium`, `large-v3`).
-- **Transcription**: Engine inference transkripsi speech-to-text berbasis PyTorch/CUDA.
+### 1. Start the Python Backend
 
-### 3. API & Data Pipeline
-- **WebSocket / Streaming**: Aliran data audio chunk masuk dan subtitle keluar secara stream real-time.
-- **Audio Buffering & Processing**: VAD (Voice Activity Detection), normalisasi audio, dan chunking.
-- **Text Processing**: Punctuation restoration, filtering, dan formatting teks.
+```powershell
+# Activate your Python environment (e.g., conda activate sr-project)
+pip install -r backend/requirements.txt
 
-### 4. Lecture Notes
-- **Note Generation & Summarization**: Merangkum hasil transkripsi sesi kuliah menggunakan model LLM.
-- **Export**: Ekspor ringkasan ke format Markdown, PDF, atau Word (.docx).
-
-### 5. Docker Environment
-- Menyediakan containerized development environment untuk service Python Whisper dan audio pipeline.
-
----
-
-## 🚀 Panduan Memulai Cepat
-
-### Prasyarat
-- Python 3.10+ & FFmpeg
-- Node.js 18+ & Rust / Cargo (untuk pengembangan Tauri)
-- Docker & Docker Compose (opsional)
-
-### Instalasi Python Environment
-```bash
-python -m venv venv
-# Windows:
-.\venv\Scripts\activate
-# Linux/macOS:
-source venv/bin/activate
-
-pip install -r requirements.txt
+# Run from project root:
+uvicorn backend.app.server:app --host 127.0.0.1 --port 8000
 ```
 
-### Menjalankan dengan Docker Compose
-```bash
-docker compose up --build
+- Health check: `http://127.0.0.1:8000/`
+- Interactive API docs: `http://127.0.0.1:8000/docs`
+- WebSocket stream: `ws://127.0.0.1:8000/ws/transcribe`
+
+### 2. Start the Tauri Desktop App
+
+```powershell
+cd Desktop
+npm install
+npm run tauri dev
+```
+
+## Running Backend Tests
+
+```powershell
+python -m unittest backend.testing.test_backend -v
 ```
