@@ -11,7 +11,7 @@ use overlay::{
     toggle_overlay, OverlayManager,
 };
 use sidecar::{start_python_server_if_needed, stop_python_server, SidecarState};
-use tauri::{Manager, RunEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -40,6 +40,13 @@ pub fn run() {
                 eprintln!("[hotkeys] Initial registration warning: {}", err);
             }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let WindowEvent::CloseRequested { .. } = event {
+                    window.app_handle().exit(0);
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             get_overlay_state,
