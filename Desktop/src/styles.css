@@ -778,3 +778,55 @@ html.overlay-window #root {
     grid-template-columns: 1fr;
   }
 }
+
+/* Loading screen: types the title, pauses midway until the backend is up. */
+.splash {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: var(--bg);
+  color: var(--text);
+  padding: 24px;
+  text-align: center;
+}
+
+.splash-title {
+  margin: 0;
+  font-size: clamp(28px, 5vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: pre;
+  min-height: 1.2em;
+}
+
+.splash-caret {
+  display: inline-block;
+  width: 3px;
+  height: 0.95em;
+  margin-left: 4px;
+  vertical-align: -0.1em;
+  background: currentColor;
+  animation: splash-blink 1s steps(1) infinite;
+}
+
+.splash-caret.done {
+  animation: none;
+  opacity: 0;
+}
+
+.splash-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+@keyframes splash-blink {
+  50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-caret { animation: none; }
+}
