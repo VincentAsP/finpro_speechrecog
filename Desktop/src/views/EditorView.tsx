@@ -18,19 +18,26 @@ function formatTime(sec: number): string {
 export function EditorView({
   recordingId,
   initialSeekSec,
+  initialSegmentId,
   onBack,
 }: {
   recordingId: string;
   initialSeekSec?: number;
+  initialSegmentId?: number;
   onBack: () => void;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const segmentRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const [recording, setRecording] = useState<RecordingDetail | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [title, setTitle] = useState("");
   const [folderId, setFolderId] = useState<number | null>(null);
   const [tagsInput, setTagsInput] = useState("");
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
+  const [highlightedSegmentId, setHighlightedSegmentId] = useState<
+    number | null
+  >(initialSegmentId ?? null);
+  const [activeSegmentId, setActiveSegmentId] = useState<number | null>(null);
   const [statusMsg, setStatusMsg] = useState("");
 
   useEffect(() => {
@@ -51,6 +58,21 @@ export function EditorView({
       audioRef.current.currentTime = initialSeekSec;
     }
   }, [initialSeekSec, recording]);
+
+  useEffect(() => {
+    setHighlightedSegmentId(initialSegmentId ?? null);
+    if (initialSegmentId !== undefined && recording) {
+      const target = segmentRefs.current[initialSegmentId];
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [initialSegmentId, recording]);
+
+  const handleTimeUpdate = () => {
+    const t = audioRef.current?.currentTime;
+    if (t === undefined) return;
+    const match = segments.find((s) => t >= s.start_sec && t <= s.end_sec);
+    setActiveSegmentId(match ? match.id : null);
+  };
 
   const seekTo = (sec: number) => {
     if (!audioRef.current) return;
@@ -131,6 +153,7 @@ export function EditorView({
             ref={audioRef}
             controls
             src={getRecordingAudioUrl(recording.id)}
+            onTimeUpdate={handleTimeUpdate}
           />
           <button
             onClick={async () => {
@@ -158,21 +181,37 @@ export function EditorView({
 
       <div>
         <h3>Segments (click timestamp to seek)</h3>
-        {segments.map((seg, idx) => (
-          <div key={seg.id}>
-            <button onClick={() => seekTo(seg.start_sec)}>
-              {formatTime(seg.start_sec)}
-            </button>{" "}
-            <input
-              value={seg.text}
-              onChange={(e) => {
-                const next = [...segments];
-                next[idx] = { ...seg, text: e.target.value };
-                setSegments(next);
+        {segments.map((seg, idx) => {
+          const isHighlighted = highlightedSegmentId === seg.id;
+          const isActive = activeSegmentId === seg.id;
+          return (
+            <div
+              key={seg.id}
+              ref={(el) => {
+                segmentRefs.current[seg.id] = el;
               }}
-            />
-          </div>
-        ))}
+              data-highlighted={isHighlighted ? "true" : undefined}
+              data-active={isActive ? "true" : undefined}
+              style={
+                isHighlighted || isActive
+                  ? { outline: "2px solid currentColor", padding: "2px" }
+                  : undefined
+              }
+            >
+              <button onClick={() => seekTo(seg.start_sec)}>
+                {formatTime(seg.start_sec)}
+              </button>{" "}
+              <input
+                value={seg.text}
+                onChange={(e) => {
+                  const next = [...segments];
+                  next[idx] = { ...seg, text: e.target.value };
+                  setSegments(next);
+                }}
+              />
+            </div>
+          );
+        })}
       </div>
 
       {statusMsg && <p>{statusMsg}</p>}

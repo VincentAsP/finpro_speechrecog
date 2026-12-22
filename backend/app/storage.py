@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 import sqlite3
@@ -55,6 +56,11 @@ CREATE TABLE IF NOT EXISTS recording_tags (
     recording_id TEXT NOT NULL REFERENCES recordings(id) ON DELETE CASCADE,
     tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
     PRIMARY KEY (recording_id, tag_id)
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
 );
 
 CREATE VIRTUAL TABLE IF NOT EXISTS segments_fts USING fts5(
@@ -663,3 +669,30 @@ class RecordingStorage:
                     for r in items
                 ],
             }
+
+    # ------------------------------------------------------------------
+    # Key-Value Settings Persistence
+    # ------------------------------------------------------------------
+
+    def get_setting(self, key: str, default: Any = None) -> Any:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT value FROM settings WHERE key = ?", (key,)
+            ).fetchone()
+            if row is None:
+                return default
+            try:
+                return json.loads(str(row["value"]))
+            except json.JSONDecodeError:
+                return default
+
+    def set_setting(self, key: str, value: Any) -> None:
+        encoded = json.dumps(value)
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO settings (key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """,
+                (key, encoded),
+            )

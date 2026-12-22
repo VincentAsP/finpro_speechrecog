@@ -85,6 +85,21 @@ def create_app(
         on_event=ws_manager.broadcast_threadsafe,
     )
 
+    # Restore persisted language & audio settings from SQLite
+    saved_language = recording_storage.get_setting("language")
+    if isinstance(saved_language, str):
+        whisper_engine.set_language(saved_language)
+
+    saved_audio = recording_storage.get_setting("audio_config")
+    if isinstance(saved_audio, dict):
+        live_transcriber.update_audio_config(
+            capture_mode=saved_audio.get("capture_mode"),
+            mic_device=saved_audio.get("mic_device"),
+            loopback_device=saved_audio.get("loopback_device"),
+            update_mic="mic_device" in saved_audio,
+            update_loopback="loopback_device" in saved_audio,
+        )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         ws_manager.set_event_loop(asyncio.get_running_loop())
@@ -176,13 +191,15 @@ def create_app(
     @app.post("/audio/config")
     def set_audio_config(body: AudioConfigRequest) -> dict[str, Any]:
         fields = body.model_fields_set
-        return live_transcriber.update_audio_config(
+        updated = live_transcriber.update_audio_config(
             capture_mode=body.capture_mode,
             mic_device=body.mic_device,
             loopback_device=body.loopback_device,
             update_mic="mic_device" in fields,
             update_loopback="loopback_device" in fields,
         )
+        recording_storage.set_setting("audio_config", updated)
+        return updated
 
     @app.get("/whisper/languages")
     def get_languages() -> dict[str, Any]:
@@ -194,6 +211,7 @@ def create_app(
     @app.post("/whisper/language")
     def set_language(body: LanguageRequest) -> dict[str, str]:
         updated = whisper_engine.set_language(body.language)
+        recording_storage.set_setting("language", updated)
         return {"language": updated}
 
     # ------------------------------------------------------------------

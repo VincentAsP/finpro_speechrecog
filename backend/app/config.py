@@ -3,7 +3,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-DEFAULT_MODEL_DIR = Path(__file__).parent.parent / "models"
+DEFAULT_MODEL_DIR = Path(
+    os.environ.get(
+        "TLC_MODEL_DIR",
+        str(Path(__file__).parent.parent / "models"),
+    )
+)
 DEFAULT_DATA_DIR = Path(
     os.environ.get(
         "TLC_DATA_DIR",

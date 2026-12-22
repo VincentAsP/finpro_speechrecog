@@ -12,8 +12,8 @@ from .config import AudioConfig
 logger = logging.getLogger(__name__)
 
 try:
-    import pyaudiowpatch as pyaudio  # type: ignore[import-untyped]
-
+    import pyaudiowpatch as pyaudio 
+    
     HAS_PYAUDIO_WPATCH = True
 except ImportError:
     pyaudio = None

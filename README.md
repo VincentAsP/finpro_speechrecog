@@ -19,7 +19,7 @@ speech-recognition-classroom-live-subtitle/
 │   ├── models/                  # Cached Faster-Whisper weights (gitignored)
 │   ├── data/                    # SQLite DB & saved .wav recordings (gitignored)
 │   └── requirements.txt
-├── Desktop/                     # Tauri v2 + React + TypeScript desktop app
+├── desktop/                     # Tauri v2 + React + TypeScript desktop app
 │   ├── src/                     # Views (Live, Library, Editor, Settings, Overlay) & API/WS clients
 │   └── src-tauri/               # Rust core (overlay window, click-through, global hotkeys, sidecar)
 ├── .gitignore

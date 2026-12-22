@@ -1,5 +1,7 @@
 use crate::overlay::{toggle_click_through_internal, toggle_visible_internal};
 use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -28,6 +30,31 @@ impl Default for HotkeyManager {
     fn default() -> Self {
         Self(Mutex::new(HotkeyConfig::default()))
     }
+}
+
+fn hotkeys_file_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("Failed to resolve app config dir: {}", e))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create config dir: {}", e))?;
+    Ok(dir.join("hotkeys.json"))
+}
+
+pub fn load_hotkeys(app: &AppHandle) -> HotkeyConfig {
+    let Ok(path) = hotkeys_file_path(app) else {
+        return HotkeyConfig::default();
+    };
+    let Ok(raw) = fs::read_to_string(path) else {
+        return HotkeyConfig::default();
+    };
+    serde_json::from_str::<HotkeyConfig>(&raw).unwrap_or_default()
+}
+
+pub fn save_hotkeys(app: &AppHandle, config: &HotkeyConfig) -> Result<(), String> {
+    let path = hotkeys_file_path(app)?;
+    let raw = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
+    fs::write(path, raw).map_err(|e| e.to_string())
 }
 
 pub fn register_hotkeys(app: &AppHandle, config: &HotkeyConfig) -> Result<(), String> {
@@ -88,6 +115,7 @@ pub fn update_hotkeys(
     config: HotkeyConfig,
 ) -> Result<HotkeyConfig, String> {
     register_hotkeys(&app, &config)?;
+    save_hotkeys(&app, &config)?;
     let mut guard = manager.0.lock().map_err(|e| e.to_string())?;
     *guard = config.clone();
     Ok(config)

@@ -43,6 +43,11 @@ backend/models/*
 backend/data/*
 !backend/data/.gitkeep
 
+# Bundled Python sidecar build outputs
+backend/dist/
+backend/build/
+Desktop/src-tauri/resources/*.exe
+
 # Jupyter Notebook
 .ipynb_checkpoints
 *.ipynb

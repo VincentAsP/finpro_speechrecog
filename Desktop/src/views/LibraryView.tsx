@@ -27,7 +27,11 @@ function formatBytes(bytes: number): string {
 export function LibraryView({
   onOpenRecording,
 }: {
-  onOpenRecording: (id: string, seekSec?: number) => void;
+  onOpenRecording: (
+    id: string,
+    seekSec?: number,
+    highlightSegmentId?: number
+  ) => void;
 }) {
   const [recordings, setRecordings] = useState<RecordingSummary[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -240,7 +244,11 @@ export function LibraryView({
               <ul>
                 {rec.matches.map((m) => (
                   <li key={m.segment_id}>
-                    <button onClick={() => onOpenRecording(rec.id, m.start_sec)}>
+                    <button
+                      onClick={() =>
+                        onOpenRecording(rec.id, m.start_sec, m.segment_id)
+                      }
+                    >
                       Jump ({m.start_sec}s)
                     </button>{" "}
                     <span dangerouslySetInnerHTML={{ __html: m.snippet }} />

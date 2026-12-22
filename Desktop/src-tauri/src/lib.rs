@@ -2,7 +2,10 @@ mod hotkeys;
 mod overlay;
 mod sidecar;
 
-use hotkeys::{get_hotkeys, handle_shortcut_event, register_hotkeys, update_hotkeys, HotkeyConfig, HotkeyManager};
+use hotkeys::{
+    get_hotkeys, handle_shortcut_event, load_hotkeys, register_hotkeys, update_hotkeys,
+    HotkeyManager,
+};
 use overlay::{
     get_overlay_state, set_overlay_click_through, set_overlay_visible, snap_overlay,
     toggle_overlay, OverlayManager,
@@ -29,7 +32,11 @@ pub fn run() {
             let sidecar_state = handle.state::<SidecarState>();
             start_python_server_if_needed(&sidecar_state);
 
-            if let Err(err) = register_hotkeys(handle, &HotkeyConfig::default()) {
+            let saved_hotkeys = load_hotkeys(handle);
+            if let Ok(mut guard) = handle.state::<HotkeyManager>().0.lock() {
+                *guard = saved_hotkeys.clone();
+            }
+            if let Err(err) = register_hotkeys(handle, &saved_hotkeys) {
                 eprintln!("[hotkeys] Initial registration warning: {}", err);
             }
             Ok(())

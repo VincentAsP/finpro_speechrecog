@@ -80,6 +80,20 @@ class BackendTests(unittest.TestCase):
             {"capture_mode": "mixed", "mic_device": 1, "loopback_device": 4},
         )
 
+        # Verify persisted language & audio_config survive a server restart
+        restarted_app = create_app(
+            engine=FakeWhisperEngine(),  # type: ignore[arg-type]
+            storage=self.storage,
+            load_model_on_startup=False,
+        )
+        with TestClient(restarted_app) as restarted_client:
+            state = restarted_client.get("/session/state").json()
+            self.assertEqual(state["language"], "id")
+            self.assertEqual(
+                state["audio_config"],
+                {"capture_mode": "mixed", "mic_device": 1, "loopback_device": 4},
+            )
+
     def test_websocket_initial_snapshot(self) -> None:
         self._seed_draft(
             [{"id": 1, "start_sec": 0.0, "end_sec": 2.0, "text": "Testing overlay"}]

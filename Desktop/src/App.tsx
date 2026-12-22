@@ -16,6 +16,7 @@ function App() {
   const [selectedRecording, setSelectedRecording] = useState<{
     id: string;
     seekSec?: number;
+    highlightSegmentId?: number;
   } | null>(null);
 
   return (
@@ -53,6 +54,7 @@ function App() {
         <EditorView
           recordingId={selectedRecording.id}
           initialSeekSec={selectedRecording.seekSec}
+          initialSegmentId={selectedRecording.highlightSegmentId}
           onBack={() => setSelectedRecording(null)}
         />
       ) : tab === "live" ? (
@@ -64,8 +66,8 @@ function App() {
         />
       ) : tab === "library" ? (
         <LibraryView
-          onOpenRecording={(id, seekSec) =>
-            setSelectedRecording({ id, seekSec })
+          onOpenRecording={(id, seekSec, highlightSegmentId) =>
+            setSelectedRecording({ id, seekSec, highlightSegmentId })
           }
         />
       ) : (
