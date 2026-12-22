@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Izin untuk Control Panel dan Subtitle Overlay","local":true,"windows":["main","overlay"],"permissions":["core:default","core:window:allow-start-dragging"]}}
