@@ -7,6 +7,7 @@ import {
   updateRecording,
   updateRecordingSegments,
 } from "../api";
+import { BackIcon, CopyIcon, TrashIcon } from "../components/Icons";
 import type { Folder, RecordingDetail, TranscriptSegment } from "../types";
 
 function formatTime(sec: number): string {
@@ -27,17 +28,17 @@ export function EditorView({
   onBack: () => void;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const segmentRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const segRefs = useRef<Record<number, HTMLDivElement | null>>({});
+
   const [recording, setRecording] = useState<RecordingDetail | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [title, setTitle] = useState("");
   const [folderId, setFolderId] = useState<number | null>(null);
   const [tagsInput, setTagsInput] = useState("");
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
-  const [highlightedSegmentId, setHighlightedSegmentId] = useState<
-    number | null
-  >(initialSegmentId ?? null);
-  const [activeSegmentId, setActiveSegmentId] = useState<number | null>(null);
+  const [activeSegId, setActiveSegId] = useState<number | null>(
+    initialSegmentId ?? null
+  );
   const [statusMsg, setStatusMsg] = useState("");
 
   useEffect(() => {
@@ -57,27 +58,32 @@ export function EditorView({
     if (initialSeekSec !== undefined && audioRef.current) {
       audioRef.current.currentTime = initialSeekSec;
     }
-  }, [initialSeekSec, recording]);
-
-  useEffect(() => {
-    setHighlightedSegmentId(initialSegmentId ?? null);
-    if (initialSegmentId !== undefined && recording) {
-      const target = segmentRefs.current[initialSegmentId];
-      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (initialSegmentId !== undefined) {
+      setActiveSegId(initialSegmentId);
+      segRefs.current[initialSegmentId]?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
     }
-  }, [initialSegmentId, recording]);
+  }, [initialSeekSec, initialSegmentId, recording]);
 
-  const handleTimeUpdate = () => {
-    const t = audioRef.current?.currentTime;
-    if (t === undefined) return;
-    const match = segments.find((s) => t >= s.start_sec && t <= s.end_sec);
-    setActiveSegmentId(match ? match.id : null);
+  const showNotice = (msg: string) => {
+    setStatusMsg(msg);
+    setTimeout(() => setStatusMsg((cur) => (cur === msg ? "" : cur)), 2500);
   };
 
-  const seekTo = (sec: number) => {
+  const seekTo = (sec: number, segId: number) => {
+    setActiveSegId(segId);
     if (!audioRef.current) return;
     audioRef.current.currentTime = sec;
     void audioRef.current.play().catch(() => {});
+  };
+
+  const handleTimeUpdate = () => {
+    if (!audioRef.current) return;
+    const t = audioRef.current.currentTime;
+    const match = segments.find((s) => t >= s.start_sec && t <= s.end_sec);
+    if (match) setActiveSegId(match.id);
   };
 
   const handleSaveMeta = async () => {
@@ -91,7 +97,7 @@ export function EditorView({
       tags,
     });
     setRecording(updated);
-    setStatusMsg("Metadata saved");
+    showNotice("Metadata saved");
   };
 
   const handleSaveSegments = async () => {
@@ -105,7 +111,7 @@ export function EditorView({
     );
     setRecording(updated);
     setSegments(updated.segments);
-    setStatusMsg("Transcript edits saved");
+    showNotice("Transcript edits saved");
   };
 
   const handleCopy = async (withTimestamps: boolean) => {
@@ -113,108 +119,152 @@ export function EditorView({
       ? segments.map((s) => `[${formatTime(s.start_sec)}] ${s.text}`).join("\n")
       : segments.map((s) => s.text).join(" ");
     await navigator.clipboard.writeText(text);
-    setStatusMsg("Copied to clipboard");
+    showNotice("Copied to clipboard");
   };
 
-  if (!recording) return <p>Loading recording...</p>;
+  if (!recording) {
+    return (
+      <div className="view-scroll">
+        <p className="muted">Loading recording...</p>
+      </div>
+    );
+  }
 
   return (
-    <section>
-      <button onClick={onBack}>Back to Library</button>
-      <h2>Edit & Review Recording</h2>
+    <>
+      <div className="view-scroll">
+        <div className="view-stack">
+          <div className="row-between">
+            <button className="btn" onClick={onBack}>
+              <BackIcon small />
+              <span>Library</span>
+            </button>
 
-      <fieldset>
-        <legend>Metadata</legend>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} />{" "}
-        <select
-          value={folderId ?? ""}
-          onChange={(e) =>
-            setFolderId(e.target.value ? Number(e.target.value) : null)
-          }
-        >
-          <option value="">No folder</option>
-          {folders.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name}
-            </option>
-          ))}
-        </select>{" "}
-        <input
-          placeholder="Tags (comma-separated)"
-          value={tagsInput}
-          onChange={(e) => setTagsInput(e.target.value)}
-        />{" "}
-        <button onClick={() => void handleSaveMeta()}>Save Metadata</button>
-      </fieldset>
-
-      {recording.has_audio ? (
-        <div>
-          <audio
-            ref={audioRef}
-            controls
-            src={getRecordingAudioUrl(recording.id)}
-            onTimeUpdate={handleTimeUpdate}
-          />
-          <button
-            onClick={async () => {
-              const updated = await deleteRecordingAudio(recording.id);
-              setRecording(updated);
-              setStatusMsg("Audio deleted, transcript kept");
-            }}
-          >
-            Delete audio, keep transcript
-          </button>
-        </div>
-      ) : (
-        <p>No audio attached (transcript only).</p>
-      )}
-
-      <div>
-        <button onClick={() => void handleCopy(false)}>Copy Plain Text</button>
-        <button onClick={() => void handleCopy(true)}>
-          Copy With Timestamps
-        </button>
-        <button onClick={() => void handleSaveSegments()}>
-          Save Transcript Edits
-        </button>
-      </div>
-
-      <div>
-        <h3>Segments (click timestamp to seek)</h3>
-        {segments.map((seg, idx) => {
-          const isHighlighted = highlightedSegmentId === seg.id;
-          const isActive = activeSegmentId === seg.id;
-          return (
-            <div
-              key={seg.id}
-              ref={(el) => {
-                segmentRefs.current[seg.id] = el;
-              }}
-              data-highlighted={isHighlighted ? "true" : undefined}
-              data-active={isActive ? "true" : undefined}
-              style={
-                isHighlighted || isActive
-                  ? { outline: "2px solid currentColor", padding: "2px" }
-                  : undefined
-              }
-            >
-              <button onClick={() => seekTo(seg.start_sec)}>
-                {formatTime(seg.start_sec)}
-              </button>{" "}
-              <input
-                value={seg.text}
-                onChange={(e) => {
-                  const next = [...segments];
-                  next[idx] = { ...seg, text: e.target.value };
-                  setSegments(next);
-                }}
-              />
+            <div className="row">
+              <button className="btn" onClick={() => void handleCopy(false)}>
+                <CopyIcon small />
+                <span>Copy Text</span>
+              </button>
+              <button className="btn" onClick={() => void handleCopy(true)}>
+                Copy w/ Timestamps
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={() => void handleSaveSegments()}
+              >
+                Save Edits
+              </button>
             </div>
-          );
-        })}
+          </div>
+
+          <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="row-between">
+              <div className="grid-3" style={{ flex: 1 }}>
+                <input
+                  className="input"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Recording title"
+                />
+                <select
+                  className="select"
+                  value={folderId ?? ""}
+                  onChange={(e) =>
+                    setFolderId(e.target.value ? Number(e.target.value) : null)
+                  }
+                >
+                  <option value="">No folder</option>
+                  {folders.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  className="input"
+                  placeholder="Tags (comma-separated)"
+                  value={tagsInput}
+                  onChange={(e) => setTagsInput(e.target.value)}
+                />
+              </div>
+              <button className="btn" onClick={() => void handleSaveMeta()}>
+                Save Info
+              </button>
+            </div>
+
+            {recording.has_audio ? (
+              <div className="row">
+                <audio
+                  ref={audioRef}
+                  className="audio-player"
+                  style={{ flex: 1 }}
+                  controls
+                  src={getRecordingAudioUrl(recording.id)}
+                  onTimeUpdate={handleTimeUpdate}
+                />
+                <button
+                  className="btn btn-icon btn-ghost"
+                  title="Delete audio, keep transcript"
+                  aria-label="Delete audio, keep transcript"
+                  onClick={async () => {
+                    const updated = await deleteRecordingAudio(recording.id);
+                    setRecording(updated);
+                    showNotice("Audio deleted, transcript kept");
+                  }}
+                >
+                  <TrashIcon small />
+                </button>
+              </div>
+            ) : (
+              <span className="muted" style={{ fontSize: 12, fontStyle: "italic" }}>
+                No audio attached — transcript remains editable and searchable.
+              </span>
+            )}
+          </div>
+
+          <div className="panel">
+            <div className="panel-header">
+              <span>Transcript Segments</span>
+              <span>Click timestamp to seek · Edit inline</span>
+            </div>
+
+            {segments.map((seg, idx) => (
+              <div
+                key={seg.id}
+                ref={(el) => {
+                  segRefs.current[seg.id] = el;
+                }}
+                className={`segment-row ${activeSegId === seg.id ? "highlighted" : ""}`}
+              >
+                <button
+                  className="btn mono"
+                  style={{ padding: "3px 7px", fontSize: 11 }}
+                  onClick={() => seekTo(seg.start_sec, seg.id)}
+                >
+                  {formatTime(seg.start_sec)}
+                </button>
+                <input
+                  className="segment-input"
+                  value={seg.text}
+                  onChange={(e) => {
+                    const next = [...segments];
+                    next[idx] = { ...seg, text: e.target.value };
+                    setSegments(next);
+                  }}
+                />
+              </div>
+            ))}
+
+            {segments.length === 0 && (
+              <p className="muted" style={{ fontSize: 13 }}>
+                No transcript segments saved for this recording.
+              </p>
+            )}
+          </div>
+        </div>
       </div>
 
-      {statusMsg && <p>{statusMsg}</p>}
-    </section>
+      {statusMsg && <div className="status-banner">{statusMsg}</div>}
+    </>
   );
 }

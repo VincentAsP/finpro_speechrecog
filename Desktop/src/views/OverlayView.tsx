@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GripIcon } from "../components/Icons";
 import {
   getOverlayState,
   loadOverlaySettings,
@@ -51,23 +52,27 @@ export function OverlayView() {
 
   return (
     <div
+      className="overlay-root"
       data-tauri-drag-region={!overlayState.click_through ? true : undefined}
       style={{
         fontSize: `${settings.fontSize}px`,
-        opacity: settings.opacity,
-        background: "rgba(0, 0, 0, 0.7)",
-        color: "#ffffff",
-        padding: "8px 12px",
-        minHeight: "100vh",
-        boxSizing: "border-box",
+        background: `rgba(18, 19, 18, ${settings.opacity})`,
       }}
     >
+      {!overlayState.click_through && (
+        <div className="overlay-drag-bar" data-tauri-drag-region>
+          <span className="row" style={{ gap: 4 }}>
+            <GripIcon small />
+            Draggable
+          </span>
+          <span className="mono">Ctrl+Shift+L to lock</span>
+        </div>
+      )}
+
       {visibleSegments.map((seg) => (
         <div key={seg.id}>{seg.text}</div>
       ))}
-      {interim && (
-        <div style={{ opacity: 0.6, fontStyle: "italic" }}>{interim}</div>
-      )}
+      {interim && <div className="overlay-interim">{interim}</div>}
     </div>
   );
 }

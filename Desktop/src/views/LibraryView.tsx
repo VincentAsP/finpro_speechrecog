@@ -10,6 +10,12 @@ import {
   listTags,
   updateRecording,
 } from "../api";
+import {
+  EditIcon,
+  SearchIcon,
+  StarIcon,
+  TrashIcon,
+} from "../components/Icons";
 import type {
   Folder,
   RecordingSummary,
@@ -20,35 +26,50 @@ import type {
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
   const units = ["B", "KB", "MB", "GB"];
-  const idx = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  const idx = Math.min(
+    units.length - 1,
+    Math.floor(Math.log(bytes) / Math.log(1024))
+  );
   return `${(bytes / 1024 ** idx).toFixed(1)} ${units[idx]}`;
 }
 
+function formatDuration(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
 export function LibraryView({
+  initialFolderId = null,
+  onFoldersChanged,
   onOpenRecording,
 }: {
-  onOpenRecording: (
-    id: string,
-    seekSec?: number,
-    highlightSegmentId?: number
-  ) => void;
+  initialFolderId?: number | null;
+  onFoldersChanged?: () => void;
+  onOpenRecording: (id: string, seekSec?: number, segmentId?: number) => void;
 }) {
   const [recordings, setRecordings] = useState<RecordingSummary[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [tags, setTags] = useState<TagItem[]>([]);
   const [storage, setStorage] = useState<StorageSummary | null>(null);
 
-  // Filters
   const [q, setQ] = useState("");
-  const [folderId, setFolderId] = useState<number | null>(null);
+  const [folderId, setFolderId] = useState<number | null>(initialFolderId);
   const [tag, setTag] = useState("");
   const [favoriteOnly, setFavoriteOnly] = useState(false);
-  const [audioFilter, setAudioFilter] = useState<"all" | "with" | "without">("all");
+  const [audioFilter, setAudioFilter] = useState<"all" | "with" | "without">(
+    "all"
+  );
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [minDuration, setMinDuration] = useState("");
   const [maxDuration, setMaxDuration] = useState("");
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
+
+  useEffect(() => {
+    setFolderId(initialFolderId);
+  }, [initialFolderId]);
 
   const refresh = async () => {
     const [recRes, folderRes, tagRes, storageRes] = await Promise.all([
@@ -57,8 +78,7 @@ export function LibraryView({
         folder_id: folderId,
         tag: tag || undefined,
         favorite: favoriteOnly ? true : undefined,
-        has_audio:
-          audioFilter === "all" ? undefined : audioFilter === "with",
+        has_audio: audioFilter === "all" ? undefined : audioFilter === "with",
         date_from: dateFrom || undefined,
         date_to: dateTo || undefined,
         min_duration: minDuration ? Number(minDuration) : undefined,
@@ -93,172 +113,299 @@ export function LibraryView({
     await createFolder(newFolderName.trim());
     setNewFolderName("");
     await refresh();
+    onFoldersChanged?.();
   };
 
   return (
-    <section>
-      <h2>Library & Search</h2>
-
-      {storage && (
-        <p>
-          Storage: {storage.total_recordings} recordings (
-          {storage.recordings_with_audio} with audio,{" "}
-          {formatBytes(storage.total_audio_bytes)})
-        </p>
-      )}
-
-      <fieldset>
-        <legend>Search & Filters</legend>
-        <input
-          placeholder="Full-text search transcripts..."
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />{" "}
-        <select
-          value={folderId ?? ""}
-          onChange={(e) =>
-            setFolderId(e.target.value ? Number(e.target.value) : null)
-          }
-        >
-          <option value="">All Folders</option>
-          {folders.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name} ({f.recording_count})
-            </option>
-          ))}
-        </select>{" "}
-        <select value={tag} onChange={(e) => setTag(e.target.value)}>
-          <option value="">All Tags</option>
-          {tags.map((t) => (
-            <option key={t.name} value={t.name}>
-              #{t.name} ({t.recording_count})
-            </option>
-          ))}
-        </select>{" "}
-        <select
-          value={audioFilter}
-          onChange={(e) =>
-            setAudioFilter(e.target.value as "all" | "with" | "without")
-          }
-        >
-          <option value="all">Audio: All</option>
-          <option value="with">With Audio</option>
-          <option value="without">Transcript Only</option>
-        </select>{" "}
-        <label>
-          <input
-            type="checkbox"
-            checked={favoriteOnly}
-            onChange={(e) => setFavoriteOnly(e.target.checked)}
-          />
-          Favorites only
-        </label>
-        <div>
-          <label>
-            From: <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-          </label>{" "}
-          <label>
-            To: <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
-          </label>{" "}
-          <label>
-            Min sec:{" "}
-            <input
-              type="number"
-              value={minDuration}
-              onChange={(e) => setMinDuration(e.target.value)}
-            />
-          </label>{" "}
-          <label>
-            Max sec:{" "}
-            <input
-              type="number"
-              value={maxDuration}
-              onChange={(e) => setMaxDuration(e.target.value)}
-            />
-          </label>
+    <div className="view-scroll">
+      <div className="view-stack">
+        <div className="page-header">
+          <h2 className="page-title">Library</h2>
+          {storage && (
+            <span className="muted mono" style={{ fontSize: 12 }}>
+              {storage.total_recordings} items · {storage.recordings_with_audio}{" "}
+              audio · {formatBytes(storage.total_audio_bytes)}
+            </span>
+          )}
         </div>
-      </fieldset>
 
-      <fieldset>
-        <legend>Folders</legend>
-        <input
-          placeholder="New folder name"
-          value={newFolderName}
-          onChange={(e) => setNewFolderName(e.target.value)}
-        />
-        <button onClick={() => void handleCreateFolder()}>Add Folder</button>
-        <ul>
-          {folders.map((f) => (
-            <li key={f.id}>
-              {f.name} ({f.recording_count}){" "}
-              <button
-                onClick={async () => {
-                  await deleteFolder(f.id);
-                  if (folderId === f.id) setFolderId(null);
-                  await refresh();
-                }}
-              >
-                Delete
-              </button>
-            </li>
-          ))}
-        </ul>
-      </fieldset>
+        {/* Search & Primary Filters */}
+        <div className="row">
+          <div className="search-wrap">
+            <span className="search-icon">
+              <SearchIcon small />
+            </span>
+            <input
+              className="input input-surface"
+              placeholder="Search transcripts..."
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </div>
 
-      <ul>
-        {recordings.map((rec) => (
-          <li key={rec.id}>
-            <strong>{rec.title}</strong> ({rec.duration_sec}s) |{" "}
-            {rec.has_audio ? formatBytes(rec.audio_size_bytes) : "No audio"} |{" "}
-            Tags: {rec.tags.join(", ") || "-"}
-            <div>
-              <button onClick={() => onOpenRecording(rec.id)}>Open</button>
-              <button
-                onClick={async () => {
-                  await updateRecording(rec.id, { is_favorite: !rec.is_favorite });
-                  await refresh();
-                }}
-              >
-                {rec.is_favorite ? "Unfavorite" : "Favorite"}
-              </button>
-              {rec.has_audio && (
-                <button
-                  onClick={async () => {
-                    await deleteRecordingAudio(rec.id);
-                    await refresh();
-                  }}
-                >
-                  Delete audio, keep transcript
-                </button>
-              )}
-              <button
-                onClick={async () => {
-                  await deleteRecording(rec.id);
-                  await refresh();
-                }}
-              >
-                Delete
-              </button>
+          <select
+            className="select input-surface"
+            value={folderId ?? ""}
+            onChange={(e) =>
+              setFolderId(e.target.value ? Number(e.target.value) : null)
+            }
+          >
+            <option value="">All Folders</option>
+            {folders.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name} ({f.recording_count})
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="select input-surface"
+            value={tag}
+            onChange={(e) => setTag(e.target.value)}
+          >
+            <option value="">All Tags</option>
+            {tags.map((t) => (
+              <option key={t.name} value={t.name}>
+                {t.name} ({t.recording_count})
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="select input-surface"
+            value={audioFilter}
+            onChange={(e) =>
+              setAudioFilter(e.target.value as "all" | "with" | "without")
+            }
+          >
+            <option value="all">All Types</option>
+            <option value="with">With Audio</option>
+            <option value="without">Transcript Only</option>
+          </select>
+
+          <button
+            className={`btn ${favoriteOnly ? "btn-primary" : ""}`}
+            onClick={() => setFavoriteOnly(!favoriteOnly)}
+          >
+            <StarIcon small filled={favoriteOnly} />
+            <span>Favorites</span>
+          </button>
+
+          <button
+            className="btn btn-ghost"
+            onClick={() => setShowAdvanced(!showAdvanced)}
+          >
+            {showAdvanced ? "Hide Filters" : "More"}
+          </button>
+        </div>
+
+        {/* Collapsible Advanced Filters & Folder Management */}
+        {showAdvanced && (
+          <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="row">
+              <label className="field">
+                <span className="field-label">Date From</span>
+                <input
+                  className="input"
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">Date To</span>
+                <input
+                  className="input"
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">Min Duration (s)</span>
+                <input
+                  className="input"
+                  type="number"
+                  style={{ width: 100 }}
+                  value={minDuration}
+                  onChange={(e) => setMinDuration(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">Max Duration (s)</span>
+                <input
+                  className="input"
+                  type="number"
+                  style={{ width: 100 }}
+                  value={maxDuration}
+                  onChange={(e) => setMaxDuration(e.target.value)}
+                />
+              </label>
             </div>
-            {rec.matches && rec.matches.length > 0 && (
-              <ul>
-                {rec.matches.map((m) => (
-                  <li key={m.segment_id}>
+
+            <div className="row" style={{ borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+              <input
+                className="input"
+                placeholder="New folder name"
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+              />
+              <button className="btn" onClick={() => void handleCreateFolder()}>
+                Add Folder
+              </button>
+              {folders.map((f) => (
+                <span key={f.id} className="tag-chip row" style={{ gap: 6 }}>
+                  {f.name}
+                  <button
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      cursor: "pointer",
+                      padding: 0,
+                      color: "var(--muted)",
+                    }}
+                    title={`Delete folder ${f.name}`}
+                    onClick={async () => {
+                      await deleteFolder(f.id);
+                      if (folderId === f.id) setFolderId(null);
+                      await refresh();
+                      onFoldersChanged?.();
+                    }}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Recording Cards (4px radius, white outline/solid star, Edit icon, Trash icon-only for audio) */}
+        <div className="recording-list">
+          {recordings.map((rec) => (
+            <article key={rec.id} className="recording-card">
+              <div className="recording-card-top">
+                <div className="recording-main">
+                  <div className="recording-title-row">
                     <button
-                      onClick={() =>
-                        onOpenRecording(rec.id, m.start_sec, m.segment_id)
+                      className="star-btn"
+                      title={
+                        rec.is_favorite
+                          ? "Remove from favorites"
+                          : "Add to favorites"
                       }
+                      aria-label="Toggle favorite"
+                      onClick={async () => {
+                        await updateRecording(rec.id, {
+                          is_favorite: !rec.is_favorite,
+                        });
+                        await refresh();
+                      }}
                     >
-                      Jump ({m.start_sec}s)
-                    </button>{" "}
-                    <span dangerouslySetInnerHTML={{ __html: m.snippet }} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
+                      <StarIcon small filled={rec.is_favorite} />
+                    </button>
+                    <button
+                      className="recording-title-btn"
+                      onClick={() => onOpenRecording(rec.id)}
+                    >
+                      {rec.title}
+                    </button>
+                  </div>
+
+                  <div className="recording-meta">
+                    <span className="mono">{rec.created_at.slice(0, 10)}</span>
+                    <span>·</span>
+                    <span className="mono">
+                      {formatDuration(rec.duration_sec)}
+                    </span>
+                    {rec.folder_name && (
+                      <>
+                        <span>·</span>
+                        <span>{rec.folder_name}</span>
+                      </>
+                    )}
+                    {rec.tags.map((t) => (
+                      <span key={t} className="tag-chip">
+                        {t}
+                      </span>
+                    ))}
+                    <span>·</span>
+                    <span className="mono">
+                      {rec.has_audio
+                        ? formatBytes(rec.audio_size_bytes)
+                        : "Transcript only"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="recording-actions">
+                  <button
+                    className="btn"
+                    title="Open and edit transcript"
+                    onClick={() => onOpenRecording(rec.id)}
+                  >
+                    <EditIcon small />
+                    <span>Edit</span>
+                  </button>
+
+                  {rec.has_audio && (
+                    <button
+                      className="btn btn-icon btn-ghost"
+                      title="Delete audio, keep transcript"
+                      aria-label="Delete audio, keep transcript"
+                      onClick={async () => {
+                        await deleteRecordingAudio(rec.id);
+                        await refresh();
+                      }}
+                    >
+                      <TrashIcon small />
+                    </button>
+                  )}
+
+                  <button
+                    className="btn btn-ghost"
+                    title="Delete entire recording"
+                    onClick={async () => {
+                      await deleteRecording(rec.id);
+                      await refresh();
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+
+              {rec.matches && rec.matches.length > 0 && (
+                <div className="matches-box">
+                  {rec.matches.map((m) => (
+                    <div key={m.segment_id} className="match-row">
+                      <button
+                        className="btn mono"
+                        style={{ padding: "2px 6px", fontSize: 11 }}
+                        onClick={() =>
+                          onOpenRecording(rec.id, m.start_sec, m.segment_id)
+                        }
+                      >
+                        {formatDuration(m.start_sec)}
+                      </button>
+                      <span
+                        className="match-snippet muted"
+                        dangerouslySetInnerHTML={{ __html: m.snippet }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </article>
+          ))}
+
+          {recordings.length === 0 && (
+            <div className="panel" style={{ textAlign: "center", padding: 32 }}>
+              <span className="muted">No recordings found.</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
