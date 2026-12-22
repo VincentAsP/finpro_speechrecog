@@ -61,7 +61,7 @@ function App() {
       <aside className="sidebar">
         <div>
           <div className="brand">
-            <div className="brand-title">TeacherLiveCaption</div>
+            <div className="brand-title">Live Classroom Subtitle</div>
             <div className="brand-sub">Local Whisper ASR</div>
           </div>
 
