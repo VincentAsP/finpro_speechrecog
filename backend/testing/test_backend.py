@@ -255,6 +255,20 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(seg["start_sec"], 0.0)
         self.assertEqual(seg["end_sec"], 1.0)
 
+    def test_wer_and_cer_scoring(self) -> None:
+        from backend.testing.evaluate_asr import normalize, score
+
+        self.assertEqual(normalize("Selamat  pagi, Semua!"), "selamat pagi semua")
+
+        result = score("selamat pagi semua mahasiswa", "Selamat pagi semuanya, mahasiswa baru")
+        self.assertEqual(result["reference_words"], 4)
+        self.assertEqual(result["substitutions"], 1)
+        self.assertEqual(result["deletions"], 0)
+        self.assertEqual(result["insertions"], 1)
+        self.assertEqual(result["wer"], 0.5)
+        self.assertEqual(result["reference_chars"], 28)
+        self.assertEqual(result["char_errors"], 8)
+
 
 if __name__ == "__main__":
     unittest.main()
